@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Admin — CBA Dashboard Automation Portal</title>
+
+<link rel="stylesheet" href="vendor/tailwind.css" />
+<link rel="stylesheet" href="vendor/app.css" />
+<script src="vendor/app-common.js"></script>
+</head>
+<body class="min-h-screen">
+
+<header class="border-b bg-white" style="border-color:var(--line)">
+  <div class="max-w-[720px] mx-auto px-6 py-4 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold" style="background:var(--primary)">C</div>
+      <div>
+        <div class="font-extrabold text-[17px] leading-tight">Admin Panel</div>
+        <div class="text-xs" style="color:var(--muted)">Upload source files and refresh the live dashboard</div>
+      </div>
+    </div>
+    <a href="/" class="btn btn-outline">View Live Dashboard</a>
+  </div>
+</header>
+
+<main class="max-w-[720px] mx-auto px-6 py-8 space-y-6">
+
+  <!-- ===================== CURRENT LIVE STATUS (public data, informational) ===================== -->
+  <section class="card p-5">
+    <div class="text-xs font-bold uppercase tracking-wide mb-2" style="color:var(--muted)">Current Live Status</div>
+    <div id="liveStatusBody" class="text-sm" style="color:var(--muted)">Loading…</div>
+  </section>
+
+  <!-- ===================== LOGIN / SIGNUP ===================== -->
+  <section id="authSection" class="card p-6 hidden">
+    <div class="font-extrabold text-lg mb-4">Admin Access</div>
+
+    <div class="flex gap-6 mb-5 border-b" style="border-color:var(--line)">
+      <div id="tabLogin" class="tab-btn active" onclick="setAuthTab('login')">Log In</div>
+      <div id="tabSignup" class="tab-btn" onclick="setAuthTab('signup')">Create Account</div>
+    </div>
+
+    <div id="authError" class="hidden text-xs font-semibold mb-3 px-3 py-2 rounded-lg" style="background:#FEF2F2; color:var(--danger)"></div>
+
+    <div class="space-y-3">
+      <div>
+        <label class="text-xs font-semibold" style="color:var(--muted)">Username</label>
+        <input id="authUsername" class="field mt-1" placeholder="e.g. ops.admin" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold" style="color:var(--muted)">Password</label>
+        <input id="authPassword" type="password" class="field mt-1" placeholder="••••••••" />
+      </div>
+      <button id="authSubmitBtn" class="btn btn-primary w-full justify-center mt-2" onclick="submitAuth()">Log In</button>
+    </div>
+  </section>
+
+  <!-- ===================== UPLOAD / REFRESH (shown once logged in) ===================== -->
+  <section id="refreshSection" class="hidden space-y-6">
+
+    <div class="card p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="font-extrabold text-lg">Refresh Dashboard</div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs px-3 py-2 rounded-lg border" style="border-color:var(--line);color:var(--muted)">
+            Signed in as <span class="font-semibold" style="color:var(--ink)" id="adminUsername"></span>
+          </span>
+          <button class="btn btn-danger" onclick="logout()">Log Out</button>
+        </div>
+      </div>
+
+      <div id="refreshError" class="hidden text-xs font-semibold mb-3 px-3 py-2 rounded-lg" style="background:#FEF2F2; color:var(--danger)"></div>
+
+      <div class="space-y-3 text-sm">
+        <div class="file-row">
+          <label class="text-xs font-semibold" style="color:var(--muted)">Dashboard File <span style="color:var(--danger)">*</span></label>
+          <input type="file" id="fileDashboard" accept=".xlsx" class="field mt-1" />
+        </div>
+        <div class="file-row">
+          <label class="text-xs font-semibold" style="color:var(--muted)">Risk File</label>
+          <input type="file" id="fileRisk" accept=".xlsx" class="field mt-1" />
+        </div>
+        <div class="file-row">
+          <label class="text-xs font-semibold" style="color:var(--muted)">Migration File</label>
+          <input type="file" id="fileMigration" accept=".xlsx" class="field mt-1" />
+        </div>
+        <div class="file-row">
+          <label class="text-xs font-semibold" style="color:var(--muted)">Excluded File</label>
+          <input type="file" id="fileExcluded" accept=".xlsx" class="field mt-1" />
+        </div>
+        <div class="file-row">
+          <label class="text-xs font-semibold" style="color:var(--muted)">Status File</label>
+          <input type="file" id="fileStatus" accept=".xlsx" class="field mt-1" />
+        </div>
+      </div>
+
+      <button id="runRefreshBtn" class="btn btn-primary w-full justify-center mt-5" onclick="runRefresh()">
+        🔄 Generate Dashboard
+      </button>
+    </div>
+
+    <!-- ===================== PROCESSING LOG ===================== -->
+    <div id="logSection" class="card p-5 hidden">
+      <div class="font-bold text-sm mb-2">Processing Log</div>
+      <div id="logBody" class="mono text-xs space-y-1 max-h-40 overflow-y-auto" style="color:var(--muted)"></div>
+    </div>
+
+    <!-- ===================== CONFIRMATION ===================== -->
+    <div id="confirmSection" class="card p-6 hidden" style="border-color:var(--success)">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white" style="background:var(--success)">✓</div>
+        <div class="font-extrabold text-lg">Dashboard Generated</div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 text-sm mb-4">
+        <div>
+          <div style="color:var(--muted)">Total Unbilled</div>
+          <div id="confirmTotalUnbilled" class="font-bold text-lg"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted)">Risk</div>
+          <div id="confirmRisk" class="font-bold text-lg" style="color:var(--danger)"></div>
+        </div>
+        <div>
+          <div style="color:var(--muted)">Active Accounts</div>
+          <div id="confirmActive" class="font-bold text-lg"></div>
+        </div>
+      </div>
+      <a href="/" class="btn btn-primary">View Live Dashboard →</a>
+    </div>
+
+  </section>
+</main>
+
+<!-- ===================== TOAST ===================== -->
+<div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
+  <div id="toastBody" class="card px-4 py-3 text-sm font-semibold shadow-lg"></div>
+</div>
+
+<script>
+let authState = { authenticated:false, username:null };
+let authMode = 'login';
+
+/* =========================================================
+   LIVE STATUS (reads the same public endpoint the viewer uses)
+   ========================================================= */
+async function loadLiveStatus(){
+  const body = document.getElementById('liveStatusBody');
+  try {
+    const data = await api('/api/dashboard-data');
+    if(!data.has_data){
+      body.textContent = 'No dashboard has been generated yet.';
+      return;
+    }
+    body.innerHTML = `Last refreshed <span class="font-semibold mono" style="color:var(--ink)">${new Date(data.last_refresh).toLocaleString()}</span> — Total Unbilled <span class="font-semibold" style="color:var(--ink)">${fmtCurrency(data.kpis.total_unbilled)}</span>, Risk <span class="font-semibold" style="color:var(--danger)">${fmtCurrency(data.kpis.risk)}</span>`;
+  } catch(e){
+    body.textContent = 'Could not load live status.';
+  }
+}
+
+/* =========================================================
+   AUTH
+   ========================================================= */
+async function checkAuthStatus(){
+  try {
+    authState = await api('/api/auth/status');
+  } catch(e){
+    authState = { authenticated:false, username:null };
+  }
+  renderAuthGate();
+}
+
+function renderAuthGate(){
+  document.getElementById('authSection').classList.toggle('hidden', authState.authenticated);
+  document.getElementById('refreshSection').classList.toggle('hidden', !authState.authenticated);
+  if(authState.authenticated){
+    document.getElementById('adminUsername').textContent = authState.username;
+  }
+}
+
+function setAuthTab(mode){
+  authMode = mode;
+  document.getElementById('tabLogin').classList.toggle('active', mode==='login');
+  document.getElementById('tabSignup').classList.toggle('active', mode==='signup');
+  document.getElementById('authSubmitBtn').textContent = mode==='login' ? 'Log In' : 'Create Account & Log In';
+}
+
+async function submitAuth(){
+  const username = document.getElementById('authUsername').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const errBox = document.getElementById('authError');
+  errBox.classList.add('hidden');
+
+  if(!username || !password){
+    errBox.textContent = 'Enter a username and password.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  try {
+    const path = authMode === 'login' ? '/api/auth/login' : '/api/auth/signup';
+    const data = await api(path, {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    authState = { authenticated:true, username:data.username };
+    renderAuthGate();
+    showToast(`Welcome, ${data.username}`, 'success');
+  } catch(e){
+    errBox.textContent = (e.data && e.data.error) || 'Something went wrong.';
+    errBox.classList.remove('hidden');
+  }
+}
+
+async function logout(){
+  await api('/api/auth/logout', { method:'POST' });
+  authState = { authenticated:false, username:null };
+  renderAuthGate();
+  showToast('Logged out');
+}
+
+/* =========================================================
+   REFRESH / UPLOAD
+   ========================================================= */
+function renderLogs(logs){
+  const section = document.getElementById('logSection');
+  const body = document.getElementById('logBody');
+  if(!logs || !logs.length){ section.classList.add('hidden'); return; }
+  section.classList.remove('hidden');
+  body.innerHTML = logs.map(l => `<div>${escapeHtml(l)}</div>`).join('');
+}
+
+async function runRefresh(){
+  const dashboardFile = document.getElementById('fileDashboard').files[0];
+  const errBox = document.getElementById('refreshError');
+  errBox.classList.add('hidden');
+  document.getElementById('confirmSection').classList.add('hidden');
+
+  if(!dashboardFile){
+    errBox.textContent = 'Dashboard file is mandatory.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  const fd = new FormData();
+  fd.append('dashboard', dashboardFile);
+  const optional = { risk:'fileRisk', migration:'fileMigration', excluded:'fileExcluded', status:'fileStatus' };
+  for(const key in optional){
+    const f = document.getElementById(optional[key]).files[0];
+    if(f) fd.append(key, f);
+  }
+
+  const btn = document.getElementById('runRefreshBtn');
+  btn.disabled = true;
+  btn.textContent = 'Processing…';
+
+  try {
+    const data = await api('/api/refresh-dashboard', { method:'POST', body: fd });
+    renderLogs(data.logs);
+
+    document.getElementById('confirmTotalUnbilled').textContent = fmtCurrency(data.kpis.total_unbilled);
+    document.getElementById('confirmRisk').textContent = fmtCurrency(data.kpis.risk);
+    document.getElementById('confirmActive').textContent = fmtNumber(data.kpis.active_accounts);
+    document.getElementById('confirmSection').classList.remove('hidden');
+
+    loadLiveStatus();
+    showToast('Dashboard generated successfully', 'success');
+  } catch(e){
+    errBox.textContent = (e.data && e.data.error) || 'Processing failed.';
+    errBox.classList.remove('hidden');
+    if(e.data && e.data.logs && e.data.logs.length){
+      renderLogs(e.data.logs);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔄 Generate Dashboard';
+  }
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+(async function init(){
+  await loadLiveStatus();
+  await checkAuthStatus();
+})();
+</script>
+</body>
+</html>

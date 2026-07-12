@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CBA Dashboard Automation Portal</title>
+
+<link rel="stylesheet" href="vendor/tailwind.css" />
+<link rel="stylesheet" href="vendor/ag-grid.css" />
+<link rel="stylesheet" href="vendor/ag-theme-alpine.css" />
+<link rel="stylesheet" href="vendor/app.css" />
+<script src="vendor/chart.umd.js"></script>
+<script src="vendor/ag-grid-community.min.js"></script>
+<script src="vendor/app-common.js"></script>
+</head>
+<body class="min-h-screen">
+
+<!-- ===================== NAVBAR (public — no admin controls) ===================== -->
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b" style="border-color:var(--line)">
+  <div class="max-w-[1400px] mx-auto px-6 py-3 flex items-center justify-between gap-4 flex-wrap">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center text-white font-bold" style="background:var(--primary)">C</div>
+      <div>
+        <div class="font-extrabold text-[17px] leading-tight">Live Dashboard</div>
+        <div class="text-xs" style="color:var(--muted)">Unbilled account status — updated whenever the data team refreshes it</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3 flex-wrap">
+      <div class="text-xs px-3 py-2 rounded-lg border" style="border-color:var(--line); color:var(--muted)">
+        Last Refresh:
+        <span id="lastRefreshLabel" class="font-semibold mono" style="color:var(--ink)">—</span>
+      </div>
+
+      <button id="btnDownload" class="btn btn-outline" onclick="downloadDashboard()" disabled>
+        📥 Download Excel
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1400px] mx-auto px-6 py-6 space-y-6">
+
+  <!-- ===================== EMPTY STATE ===================== -->
+  <div id="emptyState" class="card p-12 text-center">
+    <div class="text-lg font-bold">No dashboard data yet</div>
+    <p class="text-sm mt-1" style="color:var(--muted)">Check back after the next data refresh.</p>
+  </div>
+
+  <div id="dataWrap" class="hidden space-y-6">
+
+    <!-- ===================== KPI CARDS ===================== -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color:var(--muted)">Total Unbilled</span>
+          <span class="pill" style="background:#EFF6FF;color:var(--primary)">Q</span>
+        </div>
+        <div id="kpiTotalUnbilled" class="kpi-value text-3xl font-extrabold mt-2">—</div>
+      </div>
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color:var(--muted)">Current Unbilled</span>
+          <span class="pill" style="background:#ECFDF5;color:var(--success)">Q − R</span>
+        </div>
+        <div id="kpiCurrentUnbilled" class="kpi-value text-3xl font-extrabold mt-2">—</div>
+      </div>
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color:var(--muted)">Risk</span>
+          <span class="pill" style="background:#FEF2F2;color:var(--danger)">R</span>
+        </div>
+        <div id="kpiRisk" class="kpi-value text-3xl font-extrabold mt-2">—</div>
+      </div>
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color:var(--muted)">Active Accounts</span>
+          <span class="pill" style="background:#FFFBEB;color:var(--warning)">O≠Migrated</span>
+        </div>
+        <div id="kpiActive" class="kpi-value text-3xl font-extrabold mt-2">—</div>
+      </div>
+      <div class="card p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wide" style="color:var(--muted)">Migrated to CBA</span>
+          <span class="pill" style="background:#EEF2FF;color:#4338CA">O=Migrated</span>
+        </div>
+        <div id="kpiMigrated" class="kpi-value text-3xl font-extrabold mt-2">—</div>
+      </div>
+    </section>
+
+    <!-- ===================== CHART ROW 1 ===================== -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="card p-5">
+        <div class="font-bold text-sm mb-3">Current Unbilled vs Risk</div>
+        <div class="h-64"><canvas id="chartUnbilledRisk"></canvas></div>
+      </div>
+      <div class="card p-5">
+        <div class="font-bold text-sm mb-3">Migration Status</div>
+        <div class="h-64"><canvas id="chartMigrationStatus"></canvas></div>
+      </div>
+    </section>
+
+    <!-- ===================== WIP ANALYTICS ===================== -->
+    <section>
+      <div class="text-xs font-bold uppercase tracking-wide mb-2" style="color:var(--muted)">WIP Analytics</div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-5">
+          <div class="font-bold text-sm mb-3">WIP by Sales Org <span class="font-normal" style="color:var(--muted)">— sum of Base in USD</span></div>
+          <div class="h-72"><canvas id="chartWipOrg"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <div class="font-bold text-sm mb-3">WIP by CA Name <span class="font-normal" style="color:var(--muted)">— sum of Base in USD</span></div>
+          <div class="h-72"><canvas id="chartWipCa"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== RISK ANALYTICS ===================== -->
+    <section>
+      <div class="text-xs font-bold uppercase tracking-wide mb-2" style="color:var(--muted)">Risk Analytics</div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-5">
+          <div class="font-bold text-sm mb-3">Risk by Sales Org <span class="font-normal" style="color:var(--muted)">— sum of Risk Amount</span></div>
+          <div class="h-72"><canvas id="chartRiskOrg"></canvas></div>
+        </div>
+        <div class="card p-5">
+          <div class="font-bold text-sm mb-3">Risk by CA Name <span class="font-normal" style="color:var(--muted)">— sum of Risk Amount</span></div>
+          <div class="h-72"><canvas id="chartRiskCa"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== TOP 5 RISK ACCOUNTS ===================== -->
+    <section class="card p-5">
+      <div class="font-bold text-sm mb-3">Top 5 Risk Accounts</div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-left border-b" style="border-color:var(--line); color:var(--muted)">
+              <th class="py-2 pr-4 font-semibold">Account Name</th>
+              <th class="py-2 pr-4 font-semibold">Sales Org</th>
+              <th class="py-2 pr-4 font-semibold">CA Name</th>
+              <th class="py-2 pr-4 font-semibold text-right">Risk Amount</th>
+            </tr>
+          </thead>
+          <tbody id="topRiskBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ===================== DATA GRID ===================== -->
+    <section class="card p-5">
+      <div class="flex items-center justify-between mb-3 flex-wrap gap-2">
+        <div class="font-bold text-sm">Dashboard Data</div>
+        <div class="flex items-center gap-2">
+          <input id="gridSearch" class="field" style="width:240px" placeholder="Search…" oninput="onGridSearch()" />
+          <button class="btn btn-outline" onclick="exportGridCsv()">Export CSV</button>
+        </div>
+      </div>
+      <div id="grid" class="ag-theme-alpine" style="height:520px; width:100%;"></div>
+    </section>
+
+  </div>
+</main>
+
+<!-- ===================== TOAST ===================== -->
+<div id="toast" class="fixed bottom-6 right-6 z-50 hidden">
+  <div id="toastBody" class="card px-4 py-3 text-sm font-semibold shadow-lg"></div>
+</div>
+
+<script>
+/* =========================================================
+   STATE  (viewer-only — no auth/session state on this page at all)
+   ========================================================= */
+let gridApi = null;
+let charts = {};
+
+const STATUS_COLORS = {
+  'Migrated to CBA':'#16A34A',
+  'Migration In-progress':'#0EA5E9',
+  'Risk':'#DC2626',
+  'Excluded':'#94A3B8',
+  'WIP':'#F59E0B',
+  'Billed':'#2563EB',
+  'Other':'#7C3AED'
+};
+
+/* =========================================================
+   DOWNLOAD (public — no login required)
+   ========================================================= */
+function downloadDashboard(){
+  window.location.href = '/api/download-dashboard';
+}
+
+/* =========================================================
+   LOAD + RENDER
+   ========================================================= */
+async function loadDashboardData(){
+  try {
+    const data = await api('/api/dashboard-data');
+    if(data.has_data){
+      renderAnalytics(data);
+    } else {
+      document.getElementById('btnDownload').disabled = true;
+    }
+  } catch(e){
+    document.getElementById('btnDownload').disabled = true;
+  }
+}
+
+function renderAnalytics(data){
+  document.getElementById('emptyState').classList.add('hidden');
+  document.getElementById('dataWrap').classList.remove('hidden');
+  document.getElementById('btnDownload').disabled = false;
+  document.getElementById('lastRefreshLabel').textContent = new Date(data.last_refresh).toLocaleString();
+
+  const k = data.kpis;
+  document.getElementById('kpiTotalUnbilled').textContent = fmtCurrency(k.total_unbilled);
+  document.getElementById('kpiCurrentUnbilled').textContent = fmtCurrency(k.current_unbilled);
+  document.getElementById('kpiRisk').textContent = fmtCurrency(k.risk);
+  document.getElementById('kpiActive').textContent = fmtNumber(k.active_accounts);
+  document.getElementById('kpiMigrated').textContent = fmtNumber(k.migrated_to_cba);
+
+  renderCharts(data.charts);
+  renderTopRisk(data.top_risk_accounts);
+  renderGrid(data.grid);
+}
+
+function renderTopRisk(rows){
+  const body = document.getElementById('topRiskBody');
+  if(!rows || !rows.length){
+    body.innerHTML = `<tr><td colspan="4" class="py-4 text-center" style="color:var(--muted)">No risk accounts found.</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map(r => `
+    <tr class="border-b" style="border-color:var(--line)">
+      <td class="py-2 pr-4 font-medium">${escapeHtml(r.account_name)}</td>
+      <td class="py-2 pr-4">${escapeHtml(r.sales_org)}</td>
+      <td class="py-2 pr-4">${escapeHtml(r.ca_name)}</td>
+      <td class="py-2 pr-4 text-right font-semibold" style="color:var(--danger)">${fmtCurrency(r.risk_amount)}</td>
+    </tr>
+  `).join('');
+}
+
+/* =========================================================
+   CHARTS
+   ========================================================= */
+function destroyChart(id){
+  if(charts[id]){ charts[id].destroy(); delete charts[id]; }
+}
+
+function renderCharts(c){
+  destroyChart('unbilledRisk');
+  charts.unbilledRisk = new Chart(document.getElementById('chartUnbilledRisk'), {
+    type:'doughnut',
+    data:{
+      labels:c.unbilled_vs_risk.labels,
+      datasets:[{ data:c.unbilled_vs_risk.values, backgroundColor:['#2563EB','#DC2626'], borderWidth:0 }]
+    },
+    options:{ plugins:{ legend:{ position:'bottom' } }, cutout:'65%' }
+  });
+
+  destroyChart('migrationStatus');
+  charts.migrationStatus = new Chart(document.getElementById('chartMigrationStatus'), {
+    type:'bar',
+    data:{
+      labels:c.migration_status.labels,
+      datasets:[{ data:c.migration_status.values, backgroundColor:c.migration_status.labels.map(l => STATUS_COLORS[l] || '#94A3B8'), borderRadius:6 }]
+    },
+    options:{ indexAxis:'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ precision:0 } } } }
+  });
+
+  destroyChart('wipOrg');
+  charts.wipOrg = new Chart(document.getElementById('chartWipOrg'), {
+    type:'bar',
+    data:{ labels:c.wip_by_sales_org.labels, datasets:[{ data:c.wip_by_sales_org.values, backgroundColor:'#F59E0B', borderRadius:6 }] },
+    options:{ indexAxis:'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ callback:v=>fmtCurrency(v) } } } }
+  });
+
+  destroyChart('wipCa');
+  charts.wipCa = new Chart(document.getElementById('chartWipCa'), {
+    type:'bar',
+    data:{ labels:c.wip_by_ca_name.labels, datasets:[{ data:c.wip_by_ca_name.values, backgroundColor:'#F59E0B', borderRadius:6 }] },
+    options:{ plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, ticks:{ callback:v=>fmtCurrency(v) } } } }
+  });
+
+  destroyChart('riskOrg');
+  charts.riskOrg = new Chart(document.getElementById('chartRiskOrg'), {
+    type:'bar',
+    data:{ labels:c.risk_by_sales_org.labels, datasets:[{ data:c.risk_by_sales_org.values, backgroundColor:'#DC2626', borderRadius:6 }] },
+    options:{ indexAxis:'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ callback:v=>fmtCurrency(v) } } } }
+  });
+
+  destroyChart('riskCa');
+  charts.riskCa = new Chart(document.getElementById('chartRiskCa'), {
+    type:'bar',
+    data:{ labels:c.risk_by_ca_name.labels, datasets:[{ data:c.risk_by_ca_name.values, backgroundColor:'#DC2626', borderRadius:6 }] },
+    options:{ plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, ticks:{ callback:v=>fmtCurrency(v) } } } }
+  });
+}
+
+/* =========================================================
+   AG GRID
+   ========================================================= */
+function renderGrid(gridData){
+  const columnDefs = gridData.columns.map(col => ({
+    field: col,
+    sortable:true,
+    filter:true,
+    resizable:true,
+    minWidth:130,
+  }));
+
+  const gridOptions = {
+    columnDefs,
+    rowData: gridData.rows,
+    pagination:true,
+    paginationPageSize:25,
+    defaultColDef:{ flex:1 },
+    animateRows:true,
+  };
+
+  const el = document.getElementById('grid');
+  if(gridApi){
+    gridApi.setGridOption('columnDefs', columnDefs);
+    gridApi.setGridOption('rowData', gridData.rows);
+  } else {
+    gridApi = agGrid.createGrid(el, gridOptions);
+  }
+}
+function onGridSearch(){
+  if(!gridApi) return;
+  gridApi.setGridOption('quickFilterText', document.getElementById('gridSearch').value);
+}
+function exportGridCsv(){
+  if(!gridApi){ showToast('No data to export', 'error'); return; }
+  gridApi.exportDataAsCsv({ fileName:'Dashboard_Output.csv' });
+}
+
+/* =========================================================
+   INIT
+   ========================================================= */
+(async function init(){
+  await loadDashboardData();
+})();
+</script>
+</body>
+</html>
